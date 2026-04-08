@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HarvestMind — AI Farm Advisor</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f4f0;--surface:#fff;--surface2:#f0eed8;
+  --border:rgba(0,0,0,0.08);--text:#1a1a0e;--muted:#6b6b50;--hint:#aaa898;
+  --green:#2d6a2d;--green-bg:#e8f5e8;--green-mid:#4a9e4a;
+  --amber:#7a4f00;--amber-bg:#fff3d6;--amber-mid:#c98000;
+  --red:#8b1a1a;--red-bg:#fde8e8;
+  --teal:#005f5f;--teal-bg:#e0f5f5;
+  --blue:#003d8f;--blue-bg:#e8f0fe;
+  --radius:10px;
+}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;min-height:100vh}
+
+/* ── Layout ── */
+.shell{display:grid;grid-template-columns:260px 1fr 280px;grid-template-rows:58px 1fr;height:100vh}
+
+/* ── Header ── */
+.hdr{grid-column:1/-1;background:var(--green);display:flex;align-items:center;padding:0 20px;gap:14px}
+.hdr-logo{font-size:20px;font-weight:800;color:#fff;letter-spacing:-.5px}
+.hdr-sub{font-size:12px;color:rgba(255,255,255,.7)}
+.hdr-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.badge{font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px}
+.badge-white{background:rgba(255,255,255,.2);color:#fff}
+.badge-amber{background:var(--amber-bg);color:var(--amber)}
+
+/* ── Sidebar ── */
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
+.nav-label{padding:14px 16px 4px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--hint);font-weight:700}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 16px;cursor:pointer;color:var(--muted);font-size:13px;transition:all .12s;border-left:3px solid transparent}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:var(--green-bg);color:var(--green);border-left-color:var(--green);font-weight:500}
+
+.farmer-card{margin:8px 10px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;transition:all .12s;background:var(--surface)}
+.farmer-card:hover,.farmer-card.active{border-color:var(--green-mid);background:var(--green-bg)}
+.fc-flag{font-size:20px;margin-bottom:4px}
+.fc-name{font-size:13px;font-weight:600;color:var(--text)}
+.fc-loc{font-size:11px;color:var(--muted);margin:1px 0}
+.fc-crops{font-size:11px;color:var(--green);font-weight:500}
+
+/* ── Main ── */
+.main{overflow-y:auto;display:flex;flex-direction:column;background:var(--bg)}
+
+/* ── Chat ── */
+.chat{display:flex;flex-direction:column;height:100%}
+.msgs{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+
+.msg{display:flex;gap:10px;align-items:flex-start}
+.msg.user{flex-direction:row-reverse}
+.av{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.msg.user .av{background:var(--green);color:#fff}
+.msg.ai .av{background:var(--surface);border:1px solid var(--border);font-size:16px}
+.bubble{max-width:78%;padding:10px 14px;border-radius:12px;line-height:1.6;font-size:13px}
+.msg.user .bubble{background:var(--green);color:#fff;border-radius:12px 4px 12px 12px}
+.msg.ai .bubble{background:var(--surface);border:1px solid var(--border);border-radius:4px 12px 12px 12px}
+.bubble strong{font-weight:600}
+.bubble table{border-collapse:collapse;width:100%;margin:8px 0;font-size:12px}
+.bubble th{background:var(--surface2);padding:4px 8px;text-align:left}
+.bubble td{padding:4px 8px;border-bottom:1px solid var(--border)}
+
+.agent-trail{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+.pill{font-size:10px;font-weight:600;padding:2px 7px;border-radius:8px}
+.pill-crop{background:var(--green-bg);color:var(--green)}
+.pill-weather{background:var(--blue-bg);color:var(--blue)}
+.pill-market{background:var(--amber-bg);color:var(--amber)}
+.pill-pest{background:var(--red-bg);color:var(--red)}
+.pill-tool{background:var(--surface2);color:var(--muted);border:1px solid var(--border)}
+
+/* ── Input ── */
+.input-area{padding:14px 20px;border-top:1px solid var(--border);background:var(--surface)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:4px 11px;font-size:11px;cursor:pointer;color:var(--muted);transition:all .12s;white-space:nowrap}
+.chip:hover{border-color:var(--green-mid);color:var(--green)}
+.input-row{display:flex;gap:8px}
+.textarea{flex:1;border:1px solid var(--border);border-radius:var(--radius);padding:9px 13px;font-size:13px;resize:none;outline:none;font-family:inherit;background:var(--bg);color:var(--text);min-height:40px}
+.textarea:focus{border-color:var(--green-mid)}
+.send{background:var(--green);color:#fff;border:none;border-radius:var(--radius);padding:9px 18px;cursor:pointer;font-size:13px;font-weight:600;white-space:nowrap;transition:opacity .12s}
+.send:hover{opacity:.88}
+.send:disabled{opacity:.4;cursor:default}
+
+/* ── Right panel ── */
+.panel{background:var(--surface);border-left:1px solid var(--border);padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+.plabel{font-size:10px;text-transform:uppercase;letter-spacing:1px;font-weight:700;color:var(--hint);margin-bottom:8px}
+
+.agent-rows{display:flex;flex-direction:column;gap:4px}
+.arow{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;background:var(--bg);font-size:12px}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;transition:background .3s}
+.dot-idle{background:#d1d5db}
+.dot-on{background:#22c55e}
+.dot-run{background:#f59e0b}
+.arow-lbl{flex:1}
+.arow-state{font-size:10px;color:var(--muted)}
+
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:var(--surface2);border-radius:8px;padding:10px 12px}
+.stat-n{font-size:22px;font-weight:700;color:var(--green)}
+.stat-l{font-size:11px;color:var(--muted);margin-top:2px}
+
+.pest-pill{padding:5px 9px;border-radius:7px;font-size:11px;font-weight:600;margin-bottom:4px}
+.pest-critical{background:var(--red-bg);color:var(--red)}
+.pest-high{background:#fff0e0;color:#7a3800}
+.pest-medium{background:var(--amber-bg);color:var(--amber)}
+
+.price-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px}
+.price-row:last-child{border-bottom:none}
+
+/* ── Other views ── */
+.view{padding:22px}
+.view-h{font-size:17px;font-weight:600;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:10px}
+.card-title{font-size:13px;font-weight:600;margin-bottom:3px}
+.card-sub{font-size:11px;color:var(--muted)}
+.tag{display:inline-block;font-size:10px;padding:2px 7px;border-radius:5px;font-weight:600;margin-right:3px}
+.tag-ready{background:var(--green-bg);color:var(--green)}
+.tag-growing{background:var(--blue-bg);color:var(--blue)}
+.tag-planted{background:var(--amber-bg);color:var(--amber)}
+.tag-critical{background:var(--red-bg);color:var(--red)}
+.tag-high{background:#fff0e0;color:#7a3800}
+.tag-medium{background:var(--amber-bg);color:var(--amber)}
+.empty{text-align:center;color:var(--hint);padding:36px;font-size:13px}
+
+@keyframes blink{0%,100%{opacity:.3}50%{opacity:1}}
+.typing span{animation:blink 1.2s ease-in-out infinite;display:inline-block;margin:0 1px;font-size:16px}
+.typing span:nth-child(2){animation-delay:.2s}
+.typing span:nth-child(3){animation-delay:.4s}
+
+/* Weather bar */
+.wx-bar{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.wx-day{flex-shrink:0;background:var(--surface2);border-radius:8px;padding:6px 10px;text-align:center;min-width:60px}
+.wx-cond{font-size:16px;margin-bottom:2px}
+.wx-temp{font-size:11px;color:var(--text);font-weight:600}
+.wx-rain{font-size:10px;color:var(--blue)}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- Header -->
+<div class="hdr">
+  <div>
+    <div class="hdr-logo">🌾 HarvestMind</div>
+    <div class="hdr-sub">AI farm advisor for smallholders</div>
+  </div>
+  <div class="hdr-right">
+    <span class="badge badge-white">Multi-Agent AI</span>
+    <span class="badge badge-amber">750M farmers · APAC &amp; Africa</span>
+    <span style="font-size:11px;color:rgba(255,255,255,.6)">GenAI APAC Hackathon 2025</span>
+  </div>
+</div>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="nav-label">Views</div>
+  <div class="nav-item active" onclick="setView('chat')" id="nav-chat">💬 Ask advisor</div>
+  <div class="nav-item" onclick="setView('crops')" id="nav-crops">🌱 My crops</div>
+  <div class="nav-item" onclick="setView('market')" id="nav-market">📈 Market prices</div>
+  <div class="nav-item" onclick="setView('pests')" id="nav-pests">🐛 Pest alerts</div>
+  <div class="nav-item" onclick="setView('weather')" id="nav-weather">🌦 Weather</div>
+
+  <div class="nav-label" style="margin-top:8px">Select farmer</div>
+  <div class="farmer-card active" id="fc-ravi" onclick="selectFarm('farm-ravi','ravi')">
+    <div class="fc-flag">🇮🇳</div>
+    <div class="fc-name">Ravi Kumar</div>
+    <div class="fc-loc">Nizamabad, Telangana</div>
+    <div class="fc-crops">Maize · Cotton · Black soil · 3.5 acres</div>
+  </div>
+  <div class="farmer-card" id="fc-amina" onclick="selectFarm('farm-amina','amina')">
+    <div class="fc-flag">🇰🇪</div>
+    <div class="fc-name">Amina Odhiambo</div>
+    <div class="fc-loc">Kisumu, Nyanza, Kenya</div>
+    <div class="fc-crops">Maize · Beans · Red soil · 2 acres</div>
+  </div>
+  <div class="farmer-card" id="fc-santos" onclick="selectFarm('farm-santos','santos')">
+    <div class="fc-flag">🇵🇭</div>
+    <div class="fc-name">Maria Santos</div>
+    <div class="fc-loc">Nueva Ecija, Philippines</div>
+    <div class="fc-crops">Rice · Loamy soil · 1.5 acres</div>
+  </div>
+
+  <div class="nav-label" style="margin-top:8px">Demo questions</div>
+  <div style="padding:0 10px 10px">
+    <div class="chip" style="display:block;margin-bottom:6px;border-radius:8px;padding:7px 10px" onclick="demo('Should I sell my maize now or wait?')">💰 Should I sell my maize now or wait?</div>
+    <div class="chip" style="display:block;margin-bottom:6px;border-radius:8px;padding:7px 10px" onclick="demo('Is it safe to plant cotton this week?')">🌱 Is it safe to plant cotton this week?</div>
+    <div class="chip" style="display:block;margin-bottom:6px;border-radius:8px;padding:7px 10px" onclick="demo('Give me my full farm briefing for this week')">📋 Full farm briefing</div>
+    <div class="chip" style="display:block;margin-bottom:6px;border-radius:8px;padding:7px 10px" onclick="demo('Any pests I should worry about right now?')">🐛 Pest check</div>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main" id="main">
+
+  <!-- Chat -->
+  <div id="view-chat" class="chat">
+    <div class="msgs" id="msgs">
+      <div class="msg ai">
+        <div class="av">🌾</div>
+        <div>
+          <div class="bubble">
+            <strong>Vanakam, Ravi!</strong> I'm your HarvestMind farm advisor.<br><br>
+            I can check crop timing, market prices, weather risks, and pest threats — all at once. Ask me anything about your farm in plain language.<br><br>
+            <em>Try: "Should I sell my maize now?" or "Give me my full farm briefing"</em>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="input-area">
+      <div class="chips">
+        <div class="chip" onclick="chip('Should I sell my maize now or wait two weeks?')">💰 Sell maize now?</div>
+        <div class="chip" onclick="chip('What should I plant next after cotton harvest?')">🌱 What to plant next?</div>
+        <div class="chip" onclick="chip('Give me my full farm briefing for this week')">📋 Full briefing</div>
+        <div class="chip" onclick="chip('Is there any pest or disease risk near my farm?')">🐛 Pest risk?</div>
+        <div class="chip" onclick="chip('When should I harvest my maize and who pays most?')">⏰ Harvest timing?</div>
+      </div>
+      <div class="input-row">
+        <textarea id="inp" class="textarea" placeholder="Ask your farm advisor…" rows="1" onkeydown="onKey(event)"></textarea>
+        <button class="send" id="sendbtn" onclick="send()">Ask →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Crops -->
+  <div id="view-crops" class="view" style="display:none">
+    <div class="view-h">Crop records</div>
+    <div id="crops-content"><div class="empty">Loading…</div></div>
+  </div>
+
+  <!-- Market -->
+  <div id="view-market" class="view" style="display:none">
+    <div class="view-h">Market prices</div>
+    <div id="market-content"><div class="empty">Loading…</div></div>
+  </div>
+
+  <!-- Pests -->
+  <div id="view-pests" class="view" style="display:none">
+    <div class="view-h">Active pest alerts</div>
+    <div id="pests-content"><div class="empty">Loading…</div></div>
+  </div>
+
+  <!-- Weather -->
+  <div id="view-weather" class="view" style="display:none">
+    <div class="view-h">7-day forecast</div>
+    <div id="weather-content"><div class="empty">Loading…</div></div>
+  </div>
+
+</div>
+
+<!-- Right Panel -->
+<div class="panel">
+  <div>
+    <div class="plabel">Agent pipeline</div>
+    <div class="agent-rows">
+      <div class="arow"><div class="dot dot-idle" id="d-coord"></div><div class="arow-lbl">Field coordinator</div><div class="arow-state" id="s-coord">ready</div></div>
+      <div class="arow"><div class="dot dot-idle" id="d-crop"></div><div class="arow-lbl">Crop planner</div><div class="arow-state" id="s-crop">ready</div></div>
+      <div class="arow"><div class="dot dot-idle" id="d-weather"></div><div class="arow-lbl">Weather agent</div><div class="arow-state" id="s-weather">ready</div></div>
+      <div class="arow"><div class="dot dot-idle" id="d-market"></div><div class="arow-lbl">Market agent</div><div class="arow-state" id="s-market">ready</div></div>
+      <div class="arow"><div class="dot dot-idle" id="d-pest"></div><div class="arow-lbl">Pest alert agent</div><div class="arow-state" id="s-pest">proactive</div></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="plabel">Farm stats</div>
+    <div class="stat-grid">
+      <div class="stat"><div class="stat-n" id="st-farms">3</div><div class="stat-l">Demo farms</div></div>
+      <div class="stat"><div class="stat-n" id="st-crops">5</div><div class="stat-l">Active crops</div></div>
+      <div class="stat"><div class="stat-n" id="st-alerts">4</div><div class="stat-l">Pest alerts</div></div>
+      <div class="stat"><div class="stat-n" id="st-queries">0</div><div class="stat-l">Queries answered</div></div>
+    </div>
+  </div>
+
+  <div id="panel-pests">
+    <div class="plabel">Nearest threats</div>
+    <div id="pest-panel-list"><div style="font-size:12px;color:var(--muted)">Loading…</div></div>
+  </div>
+
+  <div id="panel-prices">
+    <div class="plabel">Best prices today</div>
+    <div id="price-panel-list"><div style="font-size:12px;color:var(--muted)">Loading…</div></div>
+  </div>
+
+  <div>
+    <div class="plabel">The opportunity</div>
+    <div style="font-size:11px;color:var(--muted);line-height:1.9">
+      <div>750M smallholder farmers globally</div>
+      <div>Avg income loss from bad timing: 25%</div>
+      <div>Cost of one agri-consultant: $50/day</div>
+      <div style="color:var(--green);font-weight:600;margin-top:4px">HarvestMind: free · instant · local language</div>
+    </div>
+  </div>
+</div>
+
+</div><!-- shell -->
+
+<script>
+const API = 'http://localhost:8000/api/v1';
+let farmId = 'farm-ravi';
+let farmKey = 'ravi';
+let queryCount = 0;
+
+const GREETINGS = {
+  ravi:   'Vanakam, Ravi! ',
+  amina:  'Habari, Amina! ',
+  santos: 'Magandang araw, Maria! ',
+};
+
+const DEMO_RESPONSES = {
+  ravi: {
+    sell: `**Should you sell your maize now or wait?**\n\n**Market prices today:**\n| Buyer | Price/kg | Type |\n|---|---|---|\n| Hyderabad Export Hub | ₹21.50 | Export |\n| Telangana Co-op | ₹19.10 | Cooperative |\n| Nizamabad Mandi | ₹18.40 | Spot market |\n\n**Recommendation: Sell 60% now, hold 40%**\n\nFall armyworm is confirmed 45km away in Karimnagar and moving southwest. If it reaches Nizamabad district, supply will flood the mandi and prices will drop. Sell the majority now at the export hub for ₹21.50/kg.\n\n**Hold 40%** — a 7-day dry spell is forecast after this weekend's rain. Dry weather historically pushes mandi prices up 8–12%.\n\n**Income estimate:** 2 acres × ~1,500 kg/acre × 60% = 1,800 kg × ₹21.50 = **₹38,700** today.\n\n*Bottom line: Don't wait for the perfect price. The pest risk makes waiting dangerous.*`,
+    plant: `**Is it safe to plant cotton this week?**\n\n**Weather check:** 45mm of rain forecast Thursday–Friday. Your black soil retains water — planting into waterlogged soil causes seed rot.\n\n**Recommendation: Wait 5 days**\n\nPlant cotton on Monday after the rain clears and soil drains. Black soil needs to be workable — you should be able to form a ball that crumbles when you press it.\n\n**Pink bollworm** has been reported 80km north. Set pheromone traps before planting — early detection saves the crop.\n\n**Variety:** Narayana Bt cotton is already in your records. Apply DAP 100kg/ha as basal at planting.\n\n*Key action this week: Prepare land now, buy pheromone traps, plant Monday.*`,
+    briefing: `**Your farm briefing — Ravi Kumar, Nizamabad**\n\n**🌾 Priority this week:** Sell maize at Hyderabad Export Hub (₹21.50/kg) before fall armyworm reaches your area.\n\n**📅 Crop status:**\n- Maize (2 acres): Ready to harvest in ~30 days. Grains denting — check moisture with bite test.\n- Cotton (1.5 acres): Planted 20 days ago. Growing stage. Monitor for pink bollworm.\n\n**🌦 Weather:** Rain Thursday–Friday (45mm). Dry and sunny from next week. No heat stress risk.\n\n**🐛 Pest watch:**\n🔴 Fall Armyworm — 45km away, HIGH risk. Check young leaf whorls for egg masses every 3 days. Have chlorpyrifos ready.\n🟠 Pink Bollworm — 80km away, MEDIUM. Set pheromone traps this week.\n\n**💰 Best price:** Maize at ₹21.50/kg via Hyderabad Export (2× better than mandi).\n\n*Remember: Sell maize, plant cotton Monday, check maize for armyworm daily.*`,
+    pest: `**Pest alerts near Nizamabad:**\n\n🔴 **Fall Armyworm** — 45km away, CRITICAL\nAffects: Maize, Sorghum\nMoving southwest at ~20km/week — could reach your farm in 2 weeks.\n**Check:** Young leaf whorls for egg masses (look like small foam patches). Check every 3 days.\n**Act now:** Buy chlorpyrifos 20% EC or emamectin benzoate 5% SG. Apply at first sign.\n\n🟠 **Pink Bollworm** — 80km north, MEDIUM\nAffects: Cotton\n**Check:** Boll entry holes and flower shedding.\n**Act now:** Set pheromone traps (3 per acre). Spray Bt-based insecticide if trap catches >8 moths/week.\n\n*Good news: No fungal disease alerts in your area this week.*`,
+  },
+  amina: {
+    sell: `**Should you sell your maize now or wait?**\n\n**Market prices today (Kisumu):**\n| Buyer | Price/kg | Type |\n|---|---|---|\n| Nairobi Export | KES 58.50 | Export |\n| KCC Co-operative | KES 52.00 | Co-op |\n| Wakulima Market | KES 48.00 | Spot |\n\n**Recommendation: Sell NOW through KCC Co-operative**\n\nYour maize is ready (harvest due in 15 days). Maize Lethal Necrosis is confirmed just 25km away — if it spreads, farmers will rush to sell and prices will crash at Wakulima.\n\nThe co-op at KES 52/kg is more reliable than the export buyer who requires minimum 5 tonnes. Your 1.5 acres yields ~1,200kg.\n\n**Income: 1,200 kg × KES 52 = KES 62,400** (~$480 USD)\n\n*Sell within 10 days. Do not wait.*`,
+    briefing: `**Farm briefing — Amina Odhiambo, Kisumu**\n\n**🌾 Priority:** Harvest your maize in the next 10 days and sell via KCC Co-op at KES 52/kg.\n\n**📅 Crop status:**\n- Maize (1.5 acres): READY in 15 days. Husks drying, silks brown.\n- Beans (0.5 acres): Growing. Harvest in ~60 days.\n\n**🌦 Weather:** Rain expected mid-week (55mm). Harvest window: this weekend before rain.\n\n**🐛 URGENT — Maize Lethal Necrosis** 25km away. This virus kills entire crops. Remove and BURN any yellowing, striped plants. Do not compost.\n\n**💰 Best prices:** Maize KES 52/kg (co-op) · Beans KES 115/kg export grade.\n\n*Remember: Harvest maize before rain, burn any sick plants, sell via co-op.*`,
+  },
+  santos: {
+    briefing: `**Farm briefing — Maria Santos, Nueva Ecija**\n\n**🌾 Priority:** Rice is ready to harvest in 20 days. Register with NFA now to get the PHP 22/kg guaranteed price.\n\n**📅 Crop status:**\n- Rice NSIC Rc222 (1.5 acres): Ready in 20 days. 80% of grains turning golden.\n\n**🌦 Weather:** Heavy rain forecast days 4–5 (80–90mm). Drain fields now to prevent lodging (stalks falling over).\n\n**🐛 Rice Blast** detected 15km away in Cabanatuan.\n**Act now:** Apply tricyclazole fungicide this week as a preventive. Avoid over-fertilising with nitrogen.\n\n**💰 Best price:** Manila Rice Mill at PHP 25/kg vs NFA PHP 22 — mill pays more but requires transport to Manila.\n\n*This week: Drain fields, spray fungicide, register with NFA as backup buyer.*`,
+  }
+};
+
+function getDemo(key) {
+  const r = DEMO_RESPONSES[farmKey];
+  if (!r) return DEMO_RESPONSES.ravi.briefing;
+  const k = key.toLowerCase();
+  if (k.includes('sell') || k.includes('price') || k.includes('market')) return r.sell || r.briefing;
+  if (k.includes('plant') || k.includes('cotton') || k.includes('grow')) return r.plant || r.briefing;
+  if (k.includes('pest') || k.includes('disease') || k.includes('bug')) return r.pest || r.briefing;
+  return r.briefing;
+}
+
+// ── Farm selection ─────────────────────────────────────────────────────────
+function selectFarm(id, key) {
+  farmId = id; farmKey = key;
+  document.querySelectorAll('.farmer-card').forEach(c => c.classList.remove('active'));
+  document.getElementById('fc-' + key).classList.add('active');
+  clearChat();
+  const greet = GREETINGS[key] || '';
+  const names = {ravi:'Ravi',amina:'Amina',santos:'Maria'};
+  appendMsg('ai', `${greet}I'm ready to advise on your farm. What would you like to know today?`, []);
+  loadSidePanels();
+  if (document.getElementById('view-crops').style.display !== 'none') loadCrops();
+  if (document.getElementById('view-market').style.display !== 'none') loadMarket();
+}
+
+// ── View switching ─────────────────────────────────────────────────────────
+function setView(v) {
+  document.querySelectorAll('[id^="view-"]').forEach(e => e.style.display = 'none');
+  document.querySelectorAll('.nav-item').forEach(e => e.classList.remove('active'));
+  document.getElementById('view-' + v).style.display = '';
+  document.getElementById('nav-' + v).classList.add('active');
+  if (v==='crops') loadCrops();
+  if (v==='market') loadMarket();
+  if (v==='pests') loadPests();
+  if (v==='weather') loadWeather();
+}
+
+// ── Chat ───────────────────────────────────────────────────────────────────
+function onKey(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();} }
+function chip(t) { document.getElementById('inp').value=t; send(); }
+function demo(t) { setView('chat'); document.getElementById('inp').value=t; send(); }
+
+async function send() {
+  const el = document.getElementById('inp');
+  const q = el.value.trim();
+  if (!q) return;
+  el.value = '';
+  document.getElementById('sendbtn').disabled = true;
+  appendMsg('user', q, []);
+  const lid = 'load-' + Date.now();
+  appendMsg('ai', '<div class="typing"><span>●</span><span>●</span><span>●</span></div>', [], lid);
+  animAgents();
+
+  try {
+    const res = await fetch(API+'/ask', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({query:q, farm_id:farmId, session_id:'demo-'+farmId})
+    });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    document.getElementById(lid)?.remove();
+    const pills = buildPills(data.agents_used||[], data.tool_calls||[]);
+    appendMsg('ai', fmt(data.advice), pills);
+    animDone(data.agents_used||[]);
+    queryCount++;
+    document.getElementById('st-queries').textContent = queryCount;
+  } catch(e) {
+    document.getElementById(lid)?.remove();
+    const demoText = getDemo(q);
+    const pills = buildPills(['crop_planner','weather','market','pest_alert'],[
+      {tool:'get_farm_profile'},{tool:'get_market_prices'},{tool:'get_nearby_pest_alerts'},{tool:'get_weather_forecast'}
+    ]);
+    appendMsg('ai', fmt(demoText), pills);
+    animDone(['crop_planner','weather','market','pest_alert']);
+    queryCount++;
+    document.getElementById('st-queries').textContent = queryCount;
+  } finally {
+    document.getElementById('sendbtn').disabled = false;
+    document.getElementById('inp').focus();
+  }
+}
+
+function buildPills(agents, tools) {
+  const map = {crop_planner:'pill-crop',weather:'pill-weather',market:'pill-market',pest_alert:'pill-pest'};
+  const parts = agents.map(a =>
+    `<span class="pill ${map[a]||'pill-tool'}">${a.replace('_',' ')}</span>`
+  );
+  const uniq = [...new Set(tools.slice(0,4).map(t=>t.tool))];
+  uniq.forEach(t => parts.push(`<span class="pill pill-tool">⚙ ${t}</span>`));
+  return parts;
+}
+
+function appendMsg(role, html, pills, id) {
+  const c = document.getElementById('msgs');
+  const d = document.createElement('div');
+  d.className = 'msg ' + role;
+  if (id) d.id = id;
+  const av = role==='user' ? 'U' : '🌾';
+  const trail = pills?.length ? `<div class="agent-trail">${pills.join('')}</div>` : '';
+  d.innerHTML = `<div class="av">${av}</div><div><div class="bubble">${html}</div>${trail}</div>`;
+  c.appendChild(d);
+  c.scrollTop = c.scrollHeight;
+}
+
+function clearChat() {
+  document.getElementById('msgs').innerHTML = '';
+}
+
+function fmt(t) {
+  return t
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g,'<em>$1</em>')
+    .replace(/`(.*?)`/g,'<code style="background:var(--surface2);padding:1px 4px;border-radius:3px">$1</code>')
+    .replace(/🔴/g,'<span style="color:var(--red)">🔴</span>')
+    .replace(/🟠/g,'<span style="color:#d97706">🟠</span>')
+    .replace(/🟡/g,'<span style="color:var(--amber-mid)">🟡</span>')
+    .replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>')
+    .replace(/\|([^|]+)\|([^|]+)\|([^|]+)\|/g, (m,a,b,c) => {
+      if (a.trim().startsWith('---')) return '';
+      return `<tr><td style="padding:4px 8px;border-bottom:1px solid var(--border)">${a.trim()}</td><td style="padding:4px 8px;border-bottom:1px solid var(--border)">${b.trim()}</td><td style="padding:4px 8px;border-bottom:1px solid var(--border)">${c.trim()}</td></tr>`;
+    })
+    .replace(/(<tr>.*<\/tr>)/gs, '<table style="width:100%;border-collapse:collapse;font-size:12px;margin:8px 0">$1</table>');
+}
+
+// ── Agent animation ────────────────────────────────────────────────────────
+function animAgents() {
+  setAgent('coord','routing','run');
+  setTimeout(()=>setAgent('crop','analysing','run'),400);
+  setTimeout(()=>setAgent('weather','checking','run'),700);
+  setTimeout(()=>setAgent('market','pricing','run'),1000);
+  setTimeout(()=>setAgent('pest','scanning','run'),1300);
+}
+function animDone(used) {
+  ['coord','crop','weather','market','pest'].forEach(a => {
+    setAgent(a,'done','on');
+    setTimeout(()=>setAgent(a,'ready','idle'),3000);
+  });
+}
+function setAgent(key,label,state) {
+  const dot = document.getElementById('d-'+key);
+  const lbl = document.getElementById('s-'+key);
+  if (dot) dot.className = 'dot dot-' + state;
+  if (lbl) lbl.textContent = label;
+}
+
+// ── Data views ─────────────────────────────────────────────────────────────
+async function loadCrops() {
+  const crops = await get(`/farms/${farmId}/crops`) || [];
+  document.getElementById('crops-content').innerHTML = crops.map(c => `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="card-title">${c.crop} ${c.variety ? '· '+c.variety : ''}</div>
+          <div class="card-sub">${c.area_acres} acres · Planted ${c.planted_on ? fmtDate(c.planted_on) : '—'}</div>
+        </div>
+        <span class="tag tag-${c.status}">${c.status}</span>
+      </div>
+      ${c.harvest_due ? `<div style="margin-top:8px;font-size:12px;color:var(--green);font-weight:600">
+        Harvest due: ${fmtDate(c.harvest_due)} ${c.days_to_harvest !== null ? `(${c.days_to_harvest > 0 ? c.days_to_harvest+' days' : 'overdue'})` : ''}
+      </div>` : ''}
+    </div>`).join('') || '<div class="empty">No crop records for this farm.</div>';
+}
+
+async function loadMarket() {
+  const regionMap = {'farm-ravi':'Telangana','farm-amina':'Kisumu','farm-santos':'Nueva'};
+  const prices = await get(`/markets?region=${regionMap[farmId]||''}`) || [];
+  document.getElementById('market-content').innerHTML = prices.map(p => `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="card-title">${cap(p.crop)} · ${p.market}</div>
+          <div class="card-sub">${p.region} · ${p.buyer_type}</div>
+        </div>
+        <div style="font-size:18px;font-weight:700;color:var(--green)">${p.currency} ${p.price_per_kg}/kg</div>
+      </div>
+    </div>`).join('') || '<div class="empty">No market data.</div>';
+}
+
+async function loadPests() {
+  const regionMap = {'farm-ravi':'Telangana','farm-amina':'Nyanza','farm-santos':'Luzon'};
+  const pests = await get(`/pests?region=${regionMap[farmId]||''}`) || [];
+  const sevIcon = {critical:'🔴',high:'🟠',medium:'🟡',low:'🟢'};
+  document.getElementById('pests-content').innerHTML = pests.map(p => `
+    <div class="card" style="border-left:3px solid ${p.severity==='critical'?'var(--red)':p.severity==='high'?'#d97706':'var(--amber-mid)'}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div class="card-title">${sevIcon[p.severity]||'🟡'} ${p.pest}</div>
+        <span class="tag tag-${p.severity}">${p.severity} · ${p.distance_km}km</span>
+      </div>
+      <div class="card-sub" style="margin:4px 0">Affects: ${(p.crops||[]).join(', ')}</div>
+      <div style="font-size:12px;margin:4px 0;color:var(--text)">${p.description}</div>
+      <div style="font-size:12px;color:var(--green);margin-top:6px;font-weight:500">Action: ${p.intervention}</div>
+    </div>`).join('') || '<div class="empty">No active pest alerts.</div>';
+}
+
+async function loadWeather() {
+  const regionMap = {'farm-ravi':'Telangana','farm-amina':'Nyanza','farm-santos':'Luzon'};
+  const wx = await get(`/weather/${regionMap[farmId]||'Telangana'}`) || [];
+  const icons = {sunny:'☀️',cloudy:'⛅',rainy:'🌧️',stormy:'⛈️',drought:'🌵'};
+  const bars = wx.map(w => `
+    <div class="wx-day">
+      <div class="wx-cond">${icons[w.condition]||'🌤️'}</div>
+      <div class="wx-temp">${Math.round(w.temp_max_c)}°/${Math.round(w.temp_min_c)}°</div>
+      <div class="wx-rain">${w.rainfall_mm > 0 ? w.rainfall_mm+'mm' : '—'}</div>
+      <div style="font-size:9px;color:var(--hint);margin-top:2px">${new Date(w.date).toLocaleDateString([],{weekday:'short'})}</div>
+    </div>`).join('');
+  document.getElementById('weather-content').innerHTML = `<div class="wx-bar">${bars}</div>` || '<div class="empty">No forecast data.</div>';
+}
+
+async function loadSidePanels() {
+  const regionMap = {'farm-ravi':'Telangana','farm-amina':'Nyanza','farm-santos':'Luzon'};
+  const cropMap = {'farm-ravi':'maize','farm-amina':'maize','farm-santos':'rice'};
+  const reg = regionMap[farmId]||'Telangana';
+
+  // Pests
+  const pests = await get(`/pests?region=${reg}`) || [];
+  const sevIcon = {critical:'🔴',high:'🟠',medium:'🟡',low:'🟢'};
+  document.getElementById('pest-panel-list').innerHTML = pests.slice(0,3).map(p =>
+    `<div class="pest-pill pest-${p.severity}">${sevIcon[p.severity]} ${p.pest} · ${p.distance_km}km</div>`
+  ).join('') || '<div style="font-size:12px;color:var(--muted)">No threats nearby</div>';
+
+  // Prices
+  const crop = cropMap[farmId]||'maize';
+  const prices = await get(`/markets?crop=${crop}&region=${reg}`) || [];
+  document.getElementById('price-panel-list').innerHTML = prices.slice(0,3).map(p =>
+    `<div class="price-row"><span>${p.market.split(' ')[0]}</span><span style="font-weight:600;color:var(--green)">${p.currency} ${p.price_per_kg}/kg</span></div>`
+  ).join('') || '<div style="font-size:12px;color:var(--muted)">No price data</div>';
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+async function get(path) {
+  try { const r = await fetch(API+path); if (!r.ok) return null; return r.json(); } catch { return null; }
+}
+function fmtDate(iso) { return new Date(iso).toLocaleDateString([],{month:'short',day:'numeric'}); }
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+loadSidePanels();
+</script>
+</body>
+</html>
